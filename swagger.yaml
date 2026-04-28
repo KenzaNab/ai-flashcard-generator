@@ -1,0 +1,182 @@
+openapi: 3.0.0
+info:
+  title: AI Flashcard Generator API
+  version: 1.0.0
+  description: |
+    Upload a PDF or text file — OpenAI GPT-4o-mini generates smart study flashcards automatically.
+    Track your study progress per card with accuracy stats.
+
+servers:
+  - url: http://localhost:3000
+
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      tags: [System]
+      responses:
+        '200':
+          description: API is running
+
+  /api/decks/generate:
+    post:
+      summary: Generate flashcards from a PDF or .txt file
+      tags: [Decks]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF or plain text file
+                count:
+                  type: integer
+                  default: 10
+                  description: Number of cards to generate (max 50)
+      responses:
+        '201':
+          description: Deck created
+          content:
+            application/json:
+              example:
+                deck:
+                  id: "abc-123"
+                  title: "JavaScript Fundamentals"
+                  description: "Core JS concepts for beginners"
+                  source: "js-notes.pdf"
+                  card_count: 10
+                cards:
+                  - id: "card-1"
+                    question: "What is a closure in JavaScript?"
+                    answer: "A closure is a function that retains access to its outer scope even after the outer function has returned."
+                    difficulty: "medium"
+        '400':
+          description: No file or invalid file type
+
+  /api/decks/generate-text:
+    post:
+      summary: Generate flashcards from raw text (no file needed)
+      tags: [Decks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  description: The study content
+                count:
+                  type: integer
+                  default: 10
+                title:
+                  type: string
+                  description: Optional custom deck title
+            example:
+              text: "A closure is a function that has access to its outer scope. Promises represent async operations. Arrow functions don't have their own 'this'."
+              count: 5
+              title: "JS Quick Review"
+      responses:
+        '201':
+          description: Deck created
+
+  /api/decks:
+    get:
+      summary: List all decks
+      tags: [Decks]
+      responses:
+        '200':
+          description: Array of decks
+
+  /api/decks/{id}:
+    get:
+      summary: Get deck with all cards and stats
+      tags: [Decks]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deck + cards + progress stats
+        '404':
+          description: Not found
+    delete:
+      summary: Delete a deck and all its cards
+      tags: [Decks]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted
+
+  /api/cards/{id}:
+    get:
+      summary: Get a single card
+      tags: [Cards]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Card data
+        '404':
+          description: Not found
+    delete:
+      summary: Delete a card
+      tags: [Cards]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted
+
+  /api/cards/{id}/answer:
+    post:
+      summary: Record a study answer (correct or incorrect)
+      tags: [Cards]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                correct:
+                  type: boolean
+            example:
+              correct: true
+      responses:
+        '200':
+          description: Updated card stats
+          content:
+            application/json:
+              example:
+                id: "card-1"
+                times_seen: 5
+                times_correct: 4
+                accuracy: 80
